@@ -18,7 +18,7 @@ Class project for Intro to Machine Learning at UT Austin, Fall 2026.
 8. [Making your own graphs](#making-your-own-graphs)
 9. [Watching the robot](#watching-the-robot)
 10. [Evaluation](#evaluation)
-11. [Planned experiments](#planned-experiments)
+11. [Results](#results): numbers, pretrained policies, videos
 12. [Why the versions are pinned](#why-the-versions-are-pinned)
 13. [Troubleshooting](#troubleshooting)
 14. [Working on this together](#working-on-this-together)
@@ -32,7 +32,7 @@ Everything on the learning side is written here:
 - PPO (clipped surrogate loss, clipped value loss, entropy bonus, GAE, adaptive learning rate)
 - actor and critic networks with running observation normalization
 - the reward function, split into sets so we can ablate it
-- training and held-out terrain sets with a difficulty curriculum
+- training and held-out terrain sets (uniform random difficulty; the first runs used mjlab's curriculum)
 - evaluation and plotting
 
 Pollen's own walking task (`Mjlab-Velocity-Rough-MicroDuck`) is a good upper-bound baseline to compare against, since it has months of reward tuning behind it.
@@ -395,11 +395,11 @@ For held-out evaluation results, `scripts/plotEval.py` makes bar charts from the
 `play.py` loads a checkpoint and opens the MuJoCo viewer with the robot walking. It rebuilds the env with the same settings the checkpoint was trained with.
 
 ```bash
-uv run scripts/play.py runs/<run>/model_3000.pt                              # native window
-uv run scripts/play.py runs/<run>/model_3000.pt --terrain stairsUp --difficulty 1.0
-uv run scripts/play.py runs/<run>/model_3000.pt --terrain combinedAll --difficulty 1.0 --numEnvs 8
-uv run scripts/play.py runs/<run>/model_3000.pt --numEnvs 4                  # several ducks at once
-uv run scripts/play.py runs/<run>/model_3000.pt --viewer viser               # in the browser instead
+uv run scripts/play.py runs/<run>/model_2999.pt                              # native window
+uv run scripts/play.py runs/<run>/model_2999.pt --terrain stairsUp --difficulty 1.0
+uv run scripts/play.py runs/<run>/model_2999.pt --terrain combinedAll --difficulty 1.0 --numEnvs 8
+uv run scripts/play.py runs/<run>/model_2999.pt --numEnvs 4                  # several ducks at once
+uv run scripts/play.py runs/<run>/model_2999.pt --viewer viser               # in the browser instead
 ```
 
 | flag | what it does |
@@ -408,6 +408,7 @@ uv run scripts/play.py runs/<run>/model_3000.pt --viewer viser               # i
 | `--numEnvs` | how many ducks to show |
 | `--terrain` | show one eval terrain instead of the training terrain, e.g. `waves`, `stairsUp`, `combinedAll` (any name in the [eval terrain table](#evaluation)) |
 | `--difficulty` | 0 to 1, how hard that terrain is |
+| `--speed` | fixed straight-ahead command in m/s (e.g. `0.3`), same as `evaluate.py` |
 | `--device` | `cpu` or `cuda:0`. Playback runs fine on a laptop CPU |
 
 Pushes and randomization are off during playback, so you see the policy itself.
@@ -418,12 +419,12 @@ Pushes and randomization are off during playback, so you see the policy itself.
 uv run scripts/play.py runs/<run>/model_0.pt      # untrained: flails and falls
 uv run scripts/play.py runs/<run>/model_500.pt
 uv run scripts/play.py runs/<run>/model_1500.pt
-uv run scripts/play.py runs/<run>/model_3000.pt
+uv run scripts/play.py runs/<run>/model_2999.pt
 ```
 
 Use a smaller `--saveInterval` (e.g. 100) when training if you want finer steps. The viewer shows saved checkpoints, not the run as it's training. To check on a run in progress, play its latest checkpoint while it keeps going.
 
-Side-by-side playback across runs at the same iteration is the easiest way to see what a reward or terrain change did to the gait. Screen-record the viewer for the presentation.
+Side-by-side playback across runs at the same iteration is the easiest way to see what a reward or terrain change did to the gait.
 
 ## Evaluation
 
@@ -444,12 +445,12 @@ uv run scripts/evaluate.py runs/<run>/model_*.pt --split validation --difficulti
 uv run scripts/plotValidation.py results/val.csv --difficulty 0.5
 
 # final test, once, on the chosen checkpoints
-uv run scripts/evaluate.py runs/a/model_3000.pt runs/b/model_3000.pt --split test --out results/test.csv
-uv run scripts/evaluate.py runs/a/model_3000.pt runs/b/model_3000.pt --terrains combinedSeen combinedAll --seconds 20 --out results/testCombined.csv
+uv run scripts/evaluate.py runs/a/model_2999.pt runs/b/model_2999.pt --split test --out results/test.csv
+uv run scripts/evaluate.py runs/a/model_2999.pt runs/b/model_2999.pt --terrains combinedSeen combinedAll --seconds 20 --out results/testCombined.csv
 uv run scripts/plotEval.py results/test.csv --difficulty 1.0
 
 # robustness pass: same thing with pushes and randomized physics
-uv run scripts/evaluate.py runs/a/model_3000.pt --split test --pushes --domainRand --out results/testRobust.csv
+uv run scripts/evaluate.py runs/a/model_2999.pt --split test --pushes --domainRand --out results/testRobust.csv
 ```
 
 `plotValidation.py` plots fall rate and velocity error against training iteration, one line per terrain. Put it next to the training return curve: the gap between them is the generalization gap. `plotEval.py` makes one bar per run per terrain with standard-error bars, using each run's latest checkpoint in the CSV unless you pass `--iteration`.
@@ -499,17 +500,37 @@ At difficulty 1.0 (difficulty scales heights linearly from the minimum up to the
 
 The `harder` tier only goes past the training max above difficulty 0.5, so evaluate it at 1.0. The heights look tiny, but the duck only lifts its feet 1-2 cm, so these are real obstacles at its scale.
 
-## Planned experiments
+## Results
 
-1. **Reward ablation.** Train `minimal`, `posture` and `full` on flat ground and compare gaits. `minimal` will probably find some weird shuffle or hop, which is the point.
-2. **Terrain.** Train on `flat` vs `mixed`, then evaluate both on everything. This shows what the terrain curriculum buys on held-out terrain.
-3. **Memory.** `--historyLength 1` vs `5` vs `10` (0.02 s, 0.1 s and 0.2 s of past at 50 Hz), all on mixed terrain. Pick N from the validation split, then compare on the test split. The prediction is that history helps most on terrain the duck has to feel out (bumpyGrid, stairsUp, combinedAll) and least on flat ground. If it doesn't, that's a real result too.
-4. **Domain randomization.** On vs off, evaluated with `--pushes --domainRand` to see robustness.
-5. **Baseline.** Compare against Pollen's trained rough-terrain policy.
+The final comparison is two policies with identical settings (`--trackLinWeight 4`, `--actionRateRamp true`, seed 1, 3000 iterations, 4096 ducks) that differ only in training ground: `--terrainSet flat` vs `--terrainSet mixedUniform`. Evaluation is on held-out terrain with 256 ducks per policy per terrain and straight-ahead commands of 0.1 to 0.4 m/s. Each policy is a single training seed, so the spread below is across evaluation ducks, not across seeds.
 
-Run each with a few seeds (`--seed`) so the comparisons hold up. Make every choice from validation results, then run the test split once at the end.
+| Metric | flat-trained | mixed-trained |
+|---|---|---|
+| Falls, 10° slope (harder tier, validation) | 64% | 11% |
+| Falls, novel tier mean (waves, stairs) | 42% | 31% |
+| Falls, combined courses | 37% | 28% |
+| Commanded distance covered, flat ground | 91% | 79% |
+| Falls, steered 1 cm stair climb (32 ducks) | 84% | 12.5% |
+| Steps cleared, steered 1 cm stair climb | 2.7 | 6.0 |
 
-**Watch the curriculum on the first real run.** A duck only moves up a difficulty row if it ends an episode more than 4 m (half a tile) from where it spawned, and commands change direction every 3-8 s. If `env/Curriculum/terrain_levels/*` stay flat, the curriculum is the bottleneck, and the usual fixes are smaller training tiles or promoting on velocity-tracking error instead of distance.
+Mixed training cuts falls on unfamiliar terrain and costs speed on flat ground. On 4 and 6 cm stairs (free heading) both policies fall at similar rates (72% and 69%); those steps are taller than the mixed policy's 90th-percentile foot swing (2.4 cm).
+
+**Standing-still optimum.** The first 11 full-length runs used `trackLinWeight` 2. A duck that never moves earns 1.17 tracking reward per second at that weight, and those runs scored 1.11 to 1.23, so their 19 to 20 s episodes looked like success while several stood still. With the action-rate ramp and uniform terrain held fixed, raising the weight to 4 cut the speed-tracking error from 0.21 to 0.14 m/s on flat ground and from 0.22 to 0.16 m/s on mixed terrain.
+
+### Pretrained policies
+
+`policies/mixedTrained.pt` and `policies/flatTrained.pt` are the final pair at iteration 2999. They hold the actor weights and the training config only (critic and optimizer state removed), which is all `play.py` and `evaluate.py` need.
+
+```bash
+uv run scripts/play.py policies/mixedTrained.pt --terrain slopeHard --difficulty 1.0 --speed 0.3
+uv run scripts/play.py policies/flatTrained.pt --terrain slopeHard --difficulty 1.0 --speed 0.3
+```
+
+### Videos
+
+- [`media/progression.mp4`](media/progression.mp4): the mixed-trained run at iterations 0, 500, 1500 and 2999. Iteration 0 falls; iteration 500 already walks.
+- [`media/slopeFlatVsMixed.mp4`](media/slopeFlatVsMixed.mp4): 10° slope, flat-trained (left) falls at 5.4 s, mixed-trained (right) finishes.
+- [`media/flatGroundSideView.mp4`](media/flatGroundSideView.mp4): flat ground side view; the flat-trained policy walks farther in the same time.
 
 ## Why the versions are pinned
 

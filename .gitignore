@@ -16,3 +16,7 @@ results/*.png
 logs/
 slurm_*.out
 gpuTest*
+
+# local eval and recording output
+results/*/
+MUJOCO_LOG.TXT

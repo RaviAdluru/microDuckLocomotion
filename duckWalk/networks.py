@@ -15,7 +15,7 @@ def mlp(inDim, hiddenDim, outDim):
     return nn.Sequential(*layers)
 
 class RunningNorm(nn.Module):
-    # rescales every input feature to mean of about 0, std of about 11 using, updating across
+    # rescales every input feature to mean of about 0, std of about 1 using, updating across
     # training steps
     def __init__(self, dim, eps=1e-8, clip=5.0):
         super().__init__()  
