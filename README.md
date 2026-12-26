@@ -1,5 +1,9 @@
 # microDuckLocomotion
 
+![Microduck walking](docs/walk.gif)
+
+![Training progression](docs/progression.png)
+
 Teaching the [Microduck](https://pollen-robotics.com/microduck) (a 25 cm bipedal robot from Pollen Robotics / Hugging Face) to walk from scratch with reinforcement learning, using our own PPO implementation instead of an off-the-shelf trainer.
 
 The policy is trained in MuJoCo across a mix of terrains (flat ground, bumpy grids, smooth rolling bumps, slopes). It never gets a map of the terrain. It only sees what the real robot could measure: IMU, joint encoders, its last action and the velocity command. Then we test it on terrains it never saw during training to check how well it generalizes.
